@@ -13,11 +13,11 @@
 minimumReleaseAge: 10080
 minimumReleaseAgeExclude:
   - "@c9up/*"
-  # A security fix younger than the release age, one exact version: ts-morph
-  # 28 asks for @ts-morph/common ~0.29.0, and 0.29.0 holds minimatch ^10, with
-  # GHSA-g3hv-75wg-m249 and no fixed 10.x; 0.29.1 (2026-11-16) moves to
-  # minimatch ^11. Inert from 2026-11-23, when 0.29.1 is a week old: remove it then.
-  - "@ts-morph/common@0.29.1"
+  # A security fix younger than the release age, one exact version:
+  # @ts-morph/common 0.29.1 (ts-morph's) holds minimatch ^11.0.1, and 11.0.8
+  # carries GHSA-3924-r96c-gp9w, fixed in 11.0.10 (2026-11-30). Inert from
+  # 2026-12-07, when 11.0.10 is a week old: remove it then.
+  - "minimatch@11.0.10"
 
 # The optional @c9up peers come from the host application (see .npmrc, which
 # pnpm 11+ no longer reads for this setting).
