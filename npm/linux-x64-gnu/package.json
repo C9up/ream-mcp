@@ -1,6 +1,6 @@
 {
   "name": "@c9up/ream-mcp-linux-x64-gnu",
-  "version": "0.1.26",
+  "version": "0.1.27",
   "description": "The linux-x64-gnu native engine of @c9up/ream-mcp, installed by it as an optional dependency.",
   "os": [
     "linux"
