@@ -28,9 +28,15 @@ pulldown-cmark = { version = "0.13", default-features = false }
 #
 # `ort-load-dynamic` replaces `ort-download-binaries`: linking a prebuilt ONNX
 # at build time is the thing that was deliberately avoided.
-fastembed = { version = "7.7", default-features = false, features = [
+#
+# `onig` names the tokenizer's regex engine: since 7.8 it is a default feature
+# of fastembed, so without it `tokenizers` has no engine and does not build.
+# Oniguruma is the engine fastembed always used before, and the one the
+# notices script lists.
+fastembed = { version = "7.8", default-features = false, features = [
     "ort-load-dynamic",
     "image-models",
+    "onig",
 ] }
 # Force `ort` (pulled by fastembed) to load ONNX Runtime dynamically at runtime
 # rather than linking a prebuilt at build time. `ort` ships no prebuilt for some
