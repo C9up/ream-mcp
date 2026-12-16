@@ -526,8 +526,8 @@ export function extractEnvRef(node: Node): EnvRef | null {
 }
 
 /**
- * Best-effort symbol lookup. Walks every source file collecting
- * matching declarations, then prefers production paths over
+ * Best-effort symbol lookup. Walks every source file (only `inFile`,
+ * an absolute path, when given) collecting matching declarations, then prefers production paths over
  * `tests/` or `__tests__/`. When two production paths tie, the
  * caller can read `ambiguous` to surface the conflict in
  * `knownGaps`.
@@ -546,10 +546,12 @@ const TEST_PATH = /\/(tests?|__tests__)\//;
 export function findSymbol(
 	project: Project,
 	symbolName: string,
+	inFile?: string,
 ): SymbolSite | null {
 	const matches: SymbolSite[] = [];
 	for (const sf of project.getSourceFiles()) {
 		const path = sf.getFilePath();
+		if (inFile !== undefined && path !== inFile) continue;
 		if (path.endsWith(".d.ts")) continue;
 		if (path.includes("/node_modules/")) continue;
 

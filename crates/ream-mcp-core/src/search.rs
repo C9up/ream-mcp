@@ -51,7 +51,7 @@ pub struct SearchResult {
 #[derive(Debug, Clone, Default, Serialize, Deserialize)]
 pub struct SearchOptions {
     pub package: Option<String>,
-    /// Filter by `kind` (Markdown / Readme / Adr / Bmad / Code).
+    /// Filter by `kind` (Markdown / Readme / Adr / Bmad).
     #[serde(rename = "type")]
     pub kind: Option<String>,
     pub limit: Option<u32>,

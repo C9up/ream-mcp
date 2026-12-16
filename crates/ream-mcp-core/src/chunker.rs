@@ -36,7 +36,6 @@ pub enum ChunkKind {
     Readme,
     Adr,
     Bmad,
-    Code,
 }
 
 impl ChunkKind {
@@ -46,7 +45,6 @@ impl ChunkKind {
             Self::Readme => "Readme",
             Self::Adr => "Adr",
             Self::Bmad => "Bmad",
-            Self::Code => "Code",
         }
     }
 }

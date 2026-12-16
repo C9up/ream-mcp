@@ -10,6 +10,8 @@
  * indexing timing, sqlite-vec status, etc. goes to stderr.
  */
 
+import { resolve } from "node:path";
+
 import {
 	E_REAM_MCP_INTERNAL,
 	E_REAM_MCP_INVALID_ARGUMENT,
@@ -95,42 +97,57 @@ function handleGet(root: string, args: Record<string, unknown>) {
 	return JSON.parse(json);
 }
 
+/**
+ * Story 33.3: the symbol's declaration from ts-morph, or else a docs
+ * search on its name. The corpus holds documentation only (no code
+ * chunks), so the fallback is unrestricted and says, as a knownGap, why
+ * no declaration came back.
+ */
 async function handleExplain(root: string, args: Record<string, unknown>) {
-	const symbol = typeof args.symbol === "string" ? args.symbol : null;
+	const symbol = requireString(args, "symbol");
 	const file = typeof args.file === "string" ? args.file : null;
-	const query = symbol ?? file;
-	if (!query) {
-		throw new E_REAM_MCP_INVALID_ARGUMENT([
-			"docs.explain: provide either `symbol` or `file`.",
-		]);
-	}
-	// Story 33.3: try ts-morph symbol lookup first when caller passed
-	// `symbol`. Falls through to BM25 on miss so `file` queries and
-	// JSDoc-only matches still work.
-	if (symbol) {
-		const loaded = loadProject(root);
-		if (!isLoadError(loaded)) {
-			const site = findSymbol(loaded.project, symbol);
-			if (site) {
-				return {
-					symbol: site.name,
-					kind: site.kind,
-					source: {
-						file: projectPath(root, site.file),
-						lines: [site.line, site.line],
-					},
-					signature: site.signature,
-					confidence: "high" as const,
-					knownGaps: [],
-				};
-			}
+	const loaded = loadProject(root);
+	let gap: string;
+	if (isLoadError(loaded)) {
+		gap = `TypeScript sources not loaded (${loaded.error})`;
+	} else {
+		const site = findSymbol(
+			loaded.project,
+			symbol,
+			file === null ? undefined : resolve(root, file),
+		);
+		if (site) {
+			return {
+				symbol: site.name,
+				kind: site.kind,
+				source: {
+					file: projectPath(root, site.file),
+					lines: [site.line, site.line],
+				},
+				signature: site.signature,
+				confidence: "high" as const,
+				knownGaps: [],
+			};
 		}
+		gap =
+			file === null
+				? `${symbol} is not declared in the project's TypeScript sources`
+				: `${symbol} is not declared in ${projectPath(root, resolve(root, file))}`;
 	}
 	await indexReady;
-	const opts = { type: "Code" };
-	const json = core.search(root, query, JSON.stringify(opts));
-	const result: unknown = JSON.parse(json);
-	return result;
+	const result: unknown = JSON.parse(core.search(root, symbol, ""));
+	if (!isRecord(result) || !Array.isArray(result.knownGaps)) {
+		throw new E_REAM_MCP_NATIVE_MISMATCH([
+			"docs.explain: unexpected answer from the native core.",
+		]);
+	}
+	return {
+		...result,
+		knownGaps: [
+			`${gap}: the hits are documentation chunks that mention it`,
+			...result.knownGaps,
+		],
+	};
 }
 
 function isImplSite(value: unknown): value is ImplSite {

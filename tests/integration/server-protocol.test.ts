@@ -233,6 +233,17 @@ describe("tools/call failures", () => {
 		]);
 	});
 
+	it("refuses the `Code` kind, which no chunk has (bug 032)", async () => {
+		const result = await within(
+			callTool("docs.search", { query: "x", type: "Code" }),
+			3000,
+		);
+		expect(result.isError).toBe(true);
+		expect(JSON.parse(text(result)).problems).toEqual([
+			'type must be one of "Markdown", "Readme", "Adr", "Bmad"',
+		]);
+	});
+
 	it("reports a thrown failure without stack frames or absolute paths", async () => {
 		// Either `id` or `topic` is needed, which the schema cannot say: a
 		// top-level anyOf is refused by Claude's tool API, so the tool throws.

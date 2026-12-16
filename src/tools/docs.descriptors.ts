@@ -3,7 +3,7 @@
  *
  * Kept separate from `docs.ts` so `server.ts` can answer
  * `tools/list` without statically loading ts-morph (used by
- * `docs.explain`'s symbol fallback in 33.3). The actual handlers
+ * `docs.explain`'s symbol lookup in 33.3). The actual handlers
  * are dynamic-imported on first dispatch.
  */
 
@@ -30,7 +30,7 @@ export const DOCS_TOOLS: ToolDescriptor[] = [
 				},
 				type: {
 					type: "string",
-					enum: ["Markdown", "Readme", "Adr", "Bmad", "Code"],
+					enum: ["Markdown", "Readme", "Adr", "Bmad"],
 					description: "Optional filter by chunk kind.",
 				},
 				limit: {
@@ -65,16 +65,22 @@ export const DOCS_TOOLS: ToolDescriptor[] = [
 		name: "docs.explain",
 		annotations: READ_ONLY,
 		description:
-			"Symbol explanation. Tries ts-morph symbol lookup first (returns the declaration site + signature when matched); falls back to a BM25 search restricted to `Code` chunks otherwise.",
+			"Symbol explanation. Looks the symbol up in the project's TypeScript sources (returns the declaration site + signature when matched); otherwise falls back to a docs search on the symbol name, with a knownGap that says the symbol was not found.",
 		inputSchema: {
 			type: "object",
 			properties: {
-				symbol: { type: "string", description: "Symbol name to explain." },
+				symbol: {
+					type: "string",
+					minLength: 1,
+					description: "Symbol name to explain.",
+				},
 				file: {
 					type: "string",
-					description: "Optional file path hint.",
+					description:
+						"Optional project-relative path: only a declaration in this file matches.",
 				},
 			},
+			required: ["symbol"],
 			additionalProperties: false,
 		},
 	},
