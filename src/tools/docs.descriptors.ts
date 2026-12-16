@@ -9,6 +9,13 @@
 
 import { READ_ONLY, type ToolDescriptor } from "./descriptor.js";
 
+/**
+ * The longest text a docs tool hands the native search. FTS5 time grows
+ * faster than the query (0.8 MiB of words took 13 s), so the bound is far
+ * above any real question and far below a slow one.
+ */
+export const MAX_QUERY_CHARS = 1000;
+
 export const DOCS_TOOLS: ToolDescriptor[] = [
 	{
 		name: "docs.search",
@@ -21,6 +28,7 @@ export const DOCS_TOOLS: ToolDescriptor[] = [
 				query: {
 					type: "string",
 					minLength: 1,
+					maxLength: MAX_QUERY_CHARS,
 					description: "Free-form text query.",
 				},
 				package: {
@@ -52,9 +60,14 @@ export const DOCS_TOOLS: ToolDescriptor[] = [
 		inputSchema: {
 			type: "object",
 			properties: {
-				id: { type: "string", description: "Stable chunk id." },
+				id: {
+					type: "string",
+					maxLength: MAX_QUERY_CHARS,
+					description: "Stable chunk id.",
+				},
 				topic: {
 					type: "string",
+					maxLength: MAX_QUERY_CHARS,
 					description: "Heading-path query for top-1 BM25 lookup.",
 				},
 			},
@@ -72,10 +85,12 @@ export const DOCS_TOOLS: ToolDescriptor[] = [
 				symbol: {
 					type: "string",
 					minLength: 1,
+					maxLength: MAX_QUERY_CHARS,
 					description: "Symbol name to explain.",
 				},
 				file: {
 					type: "string",
+					maxLength: MAX_QUERY_CHARS,
 					description:
 						"Optional project-relative path: only a declaration in this file matches.",
 				},
@@ -95,6 +110,7 @@ export const DOCS_TOOLS: ToolDescriptor[] = [
 				requirement_id: {
 					type: "string",
 					minLength: 1,
+					maxLength: MAX_QUERY_CHARS,
 					description: "e.g. `FR37`, `MISS-24`, `Story 32.7`, `Epic 36`.",
 				},
 			},

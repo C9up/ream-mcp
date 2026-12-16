@@ -26,26 +26,27 @@ export declare function indexCorpus(
 ): Promise<string>;
 
 /**
- * Hybrid search. Returns JSON `SearchResult`. Pass an empty string for
- * `opts_json` to use defaults.
+ * Hybrid search, off the main thread. Resolves to the JSON `SearchResult`.
+ * Pass an empty string for `opts_json` to use defaults.
  */
 
 export declare function search(
 	root: string,
 	query: string,
 	optsJson: string,
-): string;
+): Promise<string>;
 
 /**
  * Look up a single chunk by stable id OR — when `by_topic` is true —
- * by heading topic (top-1 BM25 on `heading_path`).
+ * by heading topic (top-1 BM25 on `heading_path`), off the main thread.
+ * Resolves to the chunk's JSON, or null when nothing matches.
  */
 
 export declare function getChunk(
 	root: string,
 	idOrTopic: string,
 	byTopic: boolean,
-): string | null;
+): Promise<string | null>;
 
 /**
  * `@implements` lookup. Returns JSON `{ sites: Vec<{ file, line }>,

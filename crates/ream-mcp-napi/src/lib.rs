@@ -118,44 +118,95 @@ pub fn index_corpus(root: String, full: bool) -> AsyncTask<IndexTask> {
     AsyncTask::new(IndexTask { root, full })
 }
 
-/// Hybrid search. Returns JSON `SearchResult`. Pass an empty string for
-/// `opts_json` to use defaults.
-#[napi(js_name = "search")]
-pub fn search_napi(root: String, query: String, opts_json: String) -> napi::Result<String> {
-    let opts: SearchOptions = if opts_json.trim().is_empty() {
-        SearchOptions::default()
-    } else {
-        serde_json::from_str(&opts_json)
-            .map_err(|e| napi::Error::from_reason(format!("opts parse: {e}")))?
-    };
-    let result: SearchResult = with_store(&root, |store| search(store, &query, &opts))
-        .map_err(napi::Error::from_reason)?;
-    serde_json::to_string(&result).map_err(|e| napi::Error::from_reason(format!("json: {e}")))
+/// The hybrid search, run on the libuv thread pool: a long query keeps
+/// the event loop (pings, cancellations, other calls) answering.
+pub struct SearchTask {
+    root: String,
+    query: String,
+    opts_json: String,
 }
 
-/// Look up a single chunk by stable id OR — when `by_topic` is true —
-/// by heading topic (top-1 BM25 on `heading_path`).
-#[napi(js_name = "getChunk")]
-pub fn get_chunk(
+impl Task for SearchTask {
+    type Output = String;
+    type JsValue = String;
+
+    fn compute(&mut self) -> napi::Result<String> {
+        let opts: SearchOptions = if self.opts_json.trim().is_empty() {
+            SearchOptions::default()
+        } else {
+            serde_json::from_str(&self.opts_json)
+                .map_err(|e| napi::Error::from_reason(format!("opts parse: {e}")))?
+        };
+        let result: SearchResult =
+            with_store(&self.root, |store| search(store, &self.query, &opts))
+                .map_err(napi::Error::from_reason)?;
+        serde_json::to_string(&result).map_err(|e| napi::Error::from_reason(format!("json: {e}")))
+    }
+
+    fn resolve(&mut self, _env: Env, output: String) -> napi::Result<String> {
+        Ok(output)
+    }
+}
+
+/// Hybrid search, off the main thread. Resolves to the JSON `SearchResult`.
+/// Pass an empty string for `opts_json` to use defaults.
+#[napi(js_name = "search", ts_return_type = "Promise<string>")]
+pub fn search_napi(root: String, query: String, opts_json: String) -> AsyncTask<SearchTask> {
+    AsyncTask::new(SearchTask {
+        root,
+        query,
+        opts_json,
+    })
+}
+
+/// A chunk lookup, run on the libuv thread pool like the search.
+pub struct GetChunkTask {
     root: String,
     id_or_topic: String,
     by_topic: bool,
-) -> napi::Result<Option<String>> {
-    let result = with_store(&root, |store| -> Result<Option<StoredChunk>, String> {
-        if by_topic {
-            store.top_by_topic(&id_or_topic).map_err(|e| e.to_string())
-        } else {
-            store.get_by_id(&id_or_topic).map_err(|e| e.to_string())
+}
+
+impl Task for GetChunkTask {
+    type Output = Option<String>;
+    type JsValue = Option<String>;
+
+    fn compute(&mut self) -> napi::Result<Option<String>> {
+        let result = with_store(&self.root, |store| -> Result<Option<StoredChunk>, String> {
+            if self.by_topic {
+                store
+                    .top_by_topic(&self.id_or_topic)
+                    .map_err(|e| e.to_string())
+            } else {
+                store
+                    .get_by_id(&self.id_or_topic)
+                    .map_err(|e| e.to_string())
+            }
+        })
+        .map_err(napi::Error::from_reason)?;
+        let chunk_opt = result.map_err(napi::Error::from_reason)?;
+        match chunk_opt {
+            Some(c) => Ok(Some(
+                serde_chunk_json(&c).map_err(|e| napi::Error::from_reason(e.to_string()))?,
+            )),
+            None => Ok(None),
         }
-    })
-    .map_err(napi::Error::from_reason)?;
-    let chunk_opt = result.map_err(napi::Error::from_reason)?;
-    match chunk_opt {
-        Some(c) => Ok(Some(
-            serde_chunk_json(&c).map_err(|e| napi::Error::from_reason(e.to_string()))?,
-        )),
-        None => Ok(None),
     }
+
+    fn resolve(&mut self, _env: Env, output: Option<String>) -> napi::Result<Option<String>> {
+        Ok(output)
+    }
+}
+
+/// Look up a single chunk by stable id OR — when `by_topic` is true —
+/// by heading topic (top-1 BM25 on `heading_path`), off the main thread.
+/// Resolves to the chunk's JSON, or null when nothing matches.
+#[napi(js_name = "getChunk", ts_return_type = "Promise<string | null>")]
+pub fn get_chunk(root: String, id_or_topic: String, by_topic: bool) -> AsyncTask<GetChunkTask> {
+    AsyncTask::new(GetChunkTask {
+        root,
+        id_or_topic,
+        by_topic,
+    })
 }
 
 fn serde_chunk_json(c: &StoredChunk) -> Result<String, serde_json::Error> {

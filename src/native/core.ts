@@ -40,17 +40,17 @@ export const core: ReamMcpCore = {
 		}
 	},
 
-	search(root, query, optsJson) {
+	async search(root, query, optsJson) {
 		try {
-			return native.search(root, query, optsJson);
+			return await native.search(root, query, optsJson);
 		} catch (cause) {
 			throw fromNative(cause);
 		}
 	},
 
-	getChunk(root, idOrTopic, byTopic) {
+	async getChunk(root, idOrTopic, byTopic) {
 		try {
-			return native.getChunk(root, idOrTopic, byTopic);
+			return await native.getChunk(root, idOrTopic, byTopic);
 		} catch (cause) {
 			throw fromNative(cause);
 		}

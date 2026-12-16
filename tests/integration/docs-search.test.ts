@@ -83,7 +83,7 @@ describe("ream-mcp > integration > docs.search", () => {
 		expect(stats.files_indexed).toBeGreaterThanOrEqual(2);
 		expect(stats.chunks_total).toBeGreaterThan(0);
 
-		const json = core.search(workDir, "Entity declaration decorator", "");
+		const json = await core.search(workDir, "Entity declaration decorator", "");
 		const result = JSON.parse(json);
 		expect(Array.isArray(result.hits)).toBe(true);
 		expect(result.hits.length).toBeGreaterThan(0);
@@ -106,14 +106,14 @@ describe("ream-mcp > integration > docs.search", () => {
 			"# Note\n\nzorblaxquux scratch.\n",
 		);
 		await core.indexCorpus(workDir, true);
-		const result = JSON.parse(core.search(workDir, "zorblaxquux", ""));
+		const result = JSON.parse(await core.search(workDir, "zorblaxquux", ""));
 		expect(result.hits).toEqual([]);
 	});
 
 	it("respects the package filter", async () => {
 		await core.indexCorpus(workDir, true);
 		const opts = JSON.stringify({ package: "atlas" });
-		const json = core.search(workDir, "decorator entity", opts);
+		const json = await core.search(workDir, "decorator entity", opts);
 		const result = JSON.parse(json);
 		for (const hit of result.hits) {
 			expect(hit.package).toBe("atlas");
@@ -123,7 +123,7 @@ describe("ream-mcp > integration > docs.search", () => {
 	it("respects the type filter", async () => {
 		await core.indexCorpus(workDir, true);
 		const opts = JSON.stringify({ type: "Bmad" });
-		const json = core.search(workDir, "MCP epic", opts);
+		const json = await core.search(workDir, "MCP epic", opts);
 		const result = JSON.parse(json);
 		for (const hit of result.hits) {
 			expect(hit.kind).toBe("Bmad");
@@ -132,7 +132,7 @@ describe("ream-mcp > integration > docs.search", () => {
 
 	it("returns BM25-only confidence when embeddings are offline", async () => {
 		await core.indexCorpus(workDir, true);
-		const json = core.search(workDir, "entity", "");
+		const json = await core.search(workDir, "entity", "");
 		const result = JSON.parse(json);
 		expect(["low", "medium", "high"]).toContain(result.confidence);
 		// Offline cache path → confidence is "low" because
@@ -159,7 +159,7 @@ describe("ream-mcp > integration > docs.search", () => {
 		await core.indexCorpus(workDir, true);
 
 		const unfiltered = JSON.parse(
-			core.search(workDir, "widget", JSON.stringify({ limit: 50 })),
+			await core.search(workDir, "widget", JSON.stringify({ limit: 50 })),
 		);
 		expect(unfiltered.hits).toHaveLength(50);
 		expect(
@@ -170,7 +170,7 @@ describe("ream-mcp > integration > docs.search", () => {
 
 		for (const filter of [{ package: "foo" }, { type: "Readme" }]) {
 			const result = JSON.parse(
-				core.search(workDir, "widget", JSON.stringify(filter)),
+				await core.search(workDir, "widget", JSON.stringify(filter)),
 			);
 			const files = result.hits.map(
 				(hit: { source: { file: string } }) => hit.source.file,
@@ -179,10 +179,27 @@ describe("ream-mcp > integration > docs.search", () => {
 		}
 	});
 
+	it("searches off the main thread: timers fire while a long query runs (bug 034)", async () => {
+		await core.indexCorpus(workDir, true);
+		// About 0.1 MiB of distinct words: a few hundred milliseconds of FTS5.
+		const query = Array.from({ length: 20_000 }, (_, i) => `w${i}`).join(" ");
+		let ticks = 0;
+		const ticker = setInterval(() => {
+			ticks += 1;
+		}, 1);
+		try {
+			const result = JSON.parse(await core.search(workDir, query, ""));
+			expect(result.hits).toEqual([]);
+		} finally {
+			clearInterval(ticker);
+		}
+		expect(ticks).toBeGreaterThan(0);
+	});
+
 	it("respects the limit option", async () => {
 		await core.indexCorpus(workDir, true);
 		const opts = JSON.stringify({ limit: 2 });
-		const json = core.search(workDir, "entity decorator", opts);
+		const json = await core.search(workDir, "entity decorator", opts);
 		const result = JSON.parse(json);
 		expect(result.hits.length).toBeLessThanOrEqual(2);
 	});

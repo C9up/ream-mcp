@@ -20,6 +20,7 @@ export const SUPPORTED_KEYWORDS = new Set([
 	"maximum",
 	"pattern",
 	"minLength",
+	"maxLength",
 	"items",
 	"default",
 	"description",
@@ -86,6 +87,18 @@ function check(
 		if ([...value].length < schema.minLength) {
 			problems.push(
 				`${at} must be at least ${schema.minLength} character${schema.minLength === 1 ? "" : "s"} long`,
+			);
+		}
+	}
+	if (typeof value === "string" && typeof schema.maxLength === "number") {
+		// A string has at least as many UTF-16 units as code points, so the
+		// count is only needed past the limit in units.
+		if (
+			value.length > schema.maxLength &&
+			[...value].length > schema.maxLength
+		) {
+			problems.push(
+				`${at} must be at most ${schema.maxLength} character${schema.maxLength === 1 ? "" : "s"} long`,
 			);
 		}
 	}

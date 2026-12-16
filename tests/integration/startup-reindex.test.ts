@@ -59,7 +59,9 @@ describe("startup reindex", () => {
 		expect(ticks).toBeGreaterThan(0);
 		expect(returnedAfter).toBeLessThan(50);
 		// And the index it ran is the one the docs tools then read.
-		const result: unknown = JSON.parse(core.search(root, "middleware", ""));
+		const result: unknown = JSON.parse(
+			await core.search(root, "middleware", ""),
+		);
 		expect(result).toHaveProperty("hits", expect.any(Array));
 		expect(result).toHaveProperty(
 			"hits",

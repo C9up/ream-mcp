@@ -321,6 +321,29 @@ describe("validateArguments", () => {
 		).toEqual([]);
 	});
 
+	it("refuses a string longer than maxLength, counted in code points", () => {
+		const long = {
+			type: "object",
+			properties: {
+				q: { type: "string", maxLength: 3 },
+				w: { type: "string", maxLength: 1 },
+			},
+		};
+		expect(validateArguments(long, { q: "abcd" })).toEqual([
+			"q must be at most 3 characters long",
+		]);
+		expect(validateArguments(long, { w: "ab" })).toEqual([
+			"w must be at most 1 character long",
+		]);
+		// Two UTF-16 units each, but one code point: within the bound.
+		expect(
+			validateArguments(long, {
+				q: "\u{1F600}\u{1F600}\u{1F600}",
+				w: "\u{1F600}",
+			}),
+		).toEqual([]);
+	});
+
 	it("counts only own properties as present", () => {
 		expect(
 			validateArguments(schema, JSON.parse('{"__proto__":{"name":"A"}}')),

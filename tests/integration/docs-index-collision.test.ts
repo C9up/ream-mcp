@@ -38,7 +38,7 @@ describe("docs index > chunk ids", () => {
 		);
 		const again: unknown = JSON.parse(await core.indexCorpus(root, false));
 		expect(again).toMatchObject({ files_failed: 0 });
-		const hits: unknown = JSON.parse(core.search(root, "Run", ""));
+		const hits: unknown = JSON.parse(await core.search(root, "Run", ""));
 		expect(hits).toHaveProperty(
 			"hits",
 			expect.arrayContaining([

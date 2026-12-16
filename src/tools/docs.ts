@@ -73,17 +73,17 @@ export async function dispatchDocs(
 	}
 }
 
-function handleSearch(root: string, args: Record<string, unknown>) {
+async function handleSearch(root: string, args: Record<string, unknown>) {
 	const query = requireString(args, "query");
 	const opts: Record<string, unknown> = {};
 	if (typeof args.package === "string") opts.package = args.package;
 	if (typeof args.type === "string") opts.type = args.type;
 	if (typeof args.limit === "number") opts.limit = args.limit;
-	const json = core.search(root, query, JSON.stringify(opts));
+	const json = await core.search(root, query, JSON.stringify(opts));
 	return JSON.parse(json);
 }
 
-function handleGet(root: string, args: Record<string, unknown>) {
+async function handleGet(root: string, args: Record<string, unknown>) {
 	const id = typeof args.id === "string" ? args.id : null;
 	const topic = typeof args.topic === "string" ? args.topic : null;
 	const key = id || topic;
@@ -92,7 +92,7 @@ function handleGet(root: string, args: Record<string, unknown>) {
 			"docs.get: provide either `id` or `topic`.",
 		]);
 	}
-	const json = core.getChunk(root, key, !id);
+	const json = await core.getChunk(root, key, !id);
 	if (json == null) return null;
 	return JSON.parse(json);
 }
@@ -135,7 +135,7 @@ async function handleExplain(root: string, args: Record<string, unknown>) {
 				: `${symbol} is not declared in ${projectPath(root, resolve(root, file))}`;
 	}
 	await indexReady;
-	const result: unknown = JSON.parse(core.search(root, symbol, ""));
+	const result: unknown = JSON.parse(await core.search(root, symbol, ""));
 	if (!isRecord(result) || !Array.isArray(result.knownGaps)) {
 		throw new E_REAM_MCP_NATIVE_MISMATCH([
 			"docs.explain: unexpected answer from the native core.",

@@ -31,10 +31,10 @@ describe("errors > the native core", () => {
 	const dir = mkdtempSync(path.join(tmpdir(), "ream-mcp-errors-"));
 	afterAll(() => rmSync(dir, { recursive: true, force: true }));
 
-	it("a JSON the binding cannot read is E_REAM_MCP_INVALID_JSON, the native error as cause", () => {
+	it("a JSON the binding cannot read is E_REAM_MCP_INVALID_JSON, the native error as cause", async () => {
 		let caught: unknown;
 		try {
-			core.search(dir, "query", "{not json");
+			await core.search(dir, "query", "{not json");
 		} catch (error) {
 			caught = error;
 		}

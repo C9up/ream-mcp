@@ -19,6 +19,7 @@ import {
 
 import { McpServer } from "../../src/protocol/server.js";
 import { toolsHandlers } from "../../src/server.js";
+import { MAX_QUERY_CHARS } from "../../src/tools/docs.descriptors.js";
 import { startStartupReindex } from "../../src/util/startup-reindex.js";
 import { TestClient } from "../protocol-client.js";
 import { removeIndexedProject } from "../test-utils.js";
@@ -230,6 +231,15 @@ describe("tools/call failures", () => {
 		expect(result.isError).toBe(true);
 		expect(JSON.parse(text(result)).problems).toEqual([
 			"limit must be integer, got number",
+		]);
+	});
+
+	it("refuses an over-long query before the native search runs (bug 034)", async () => {
+		const query = "w ".repeat(MAX_QUERY_CHARS);
+		const result = await within(callTool("docs.search", { query }), 3000);
+		expect(result.isError).toBe(true);
+		expect(JSON.parse(text(result)).problems).toEqual([
+			`query must be at most ${MAX_QUERY_CHARS} characters long`,
 		]);
 	});
 
