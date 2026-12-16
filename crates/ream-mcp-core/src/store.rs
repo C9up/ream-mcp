@@ -268,13 +268,16 @@ impl Store {
     pub fn top_by_topic(&self, topic: &str) -> Result<Option<StoredChunk>, StoreError> {
         // Escape FTS5-special chars in the user-provided topic so a
         // query like `foo OR bar` can't slip an operator past the
-        // `heading_path:` column qualifier. Quoted tokens are literal.
+        // column filter. Quoted tokens are literal. The filter wraps the
+        // whole group in parentheses: written as `heading_path: "a" "b"`
+        // it would qualify the first phrase only and let `"b"` match the
+        // body.
         let escaped = escape_fts_query(topic);
         let mut stmt = self.conn.prepare(
             "SELECT c.id, c.file, c.heading_path, c.body, c.kind, c.package, c.line_start, c.line_end, c.embedding
              FROM chunks_fts f
              JOIN chunks c ON c.rowid = f.rowid
-             WHERE chunks_fts MATCH 'heading_path:' || ?1
+             WHERE chunks_fts MATCH 'heading_path : (' || ?1 || ')'
              ORDER BY bm25(chunks_fts) ASC
              LIMIT 1",
         )?;
@@ -480,6 +483,29 @@ mod tests {
             .bm25_candidates(&q, None, None, 10)
             .unwrap_or_default();
         assert!(hits.iter().any(|c| c.id == "h:1"));
+    }
+
+    /// Bug 033: every word of the topic is matched against the heading
+    /// path, not only the first one.
+    #[test]
+    fn topic_matches_every_word_against_the_heading_path() {
+        let mut store = Store::open_in_memory().unwrap_or_else(|e| panic!("open: {e}"));
+        let chunk = Chunk {
+            heading_path: vec!["Setup".to_string(), "Install".to_string()],
+            ..fake_chunk("h:install", "The advanced reader skips this.")
+        };
+        if let Err(e) = store.upsert_chunks("docs/install.md", None, &[chunk], None, 1, "h") {
+            panic!("upsert: {e}");
+        }
+        let found = |topic: &str| {
+            store
+                .top_by_topic(topic)
+                .unwrap_or_else(|e| panic!("topic {topic}: {e}"))
+                .map(|c| c.id)
+        };
+        assert_eq!(found("Setup Install").as_deref(), Some("h:install"));
+        assert_eq!(found("Install advanced"), None);
+        assert_eq!(found("advanced"), None);
     }
 
     #[test]
