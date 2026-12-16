@@ -416,7 +416,7 @@ mod tests {
         assert_eq!(tracked(&store).len(), 4);
         // Every file keeps its own chunks, addressable by id.
         let hits = store
-            .bm25_candidates("installer", 10)
+            .bm25_candidates("installer", None, None, 10)
             .unwrap_or_else(|e| panic!("bm25: {e}"));
         let mut files: Vec<String> = hits.iter().map(|c| c.file.clone()).collect();
         files.sort();

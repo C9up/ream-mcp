@@ -141,6 +141,44 @@ describe("ream-mcp > integration > docs.search", () => {
 		expect(result.knownGaps.length).toBeGreaterThan(0);
 	});
 
+	it("finds a filtered match ranked below 50 unfiltered ones (bug 031)", async () => {
+		const sections = Array.from(
+			{ length: 60 },
+			(_, i) => `## Widget ${i}\n\nwidget widget widget widget\n`,
+		);
+		mkdirSync(join(workDir, "docs"));
+		writeFileSync(
+			join(workDir, "docs", "widgets.md"),
+			`# Widgets\n\n${sections.join("\n")}`,
+		);
+		mkdirSync(join(workDir, "packages", "foo"));
+		writeFileSync(
+			join(workDir, "packages", "foo", "README.md"),
+			"# Foo\n\n## Usage\n\nThe foo package also renders a widget among many other things worth reading.\n",
+		);
+		await core.indexCorpus(workDir, true);
+
+		const unfiltered = JSON.parse(
+			core.search(workDir, "widget", JSON.stringify({ limit: 50 })),
+		);
+		expect(unfiltered.hits).toHaveLength(50);
+		expect(
+			unfiltered.hits.some(
+				(hit: { package: unknown }) => hit.package === "foo",
+			),
+		).toBe(false);
+
+		for (const filter of [{ package: "foo" }, { type: "Readme" }]) {
+			const result = JSON.parse(
+				core.search(workDir, "widget", JSON.stringify(filter)),
+			);
+			const files = result.hits.map(
+				(hit: { source: { file: string } }) => hit.source.file,
+			);
+			expect(files).toEqual(["packages/foo/README.md"]);
+		}
+	});
+
 	it("respects the limit option", async () => {
 		await core.indexCorpus(workDir, true);
 		const opts = JSON.stringify({ limit: 2 });

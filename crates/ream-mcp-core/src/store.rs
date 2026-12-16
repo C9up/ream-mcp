@@ -221,16 +221,32 @@ impl Store {
         Ok(res)
     }
 
-    pub fn bm25_candidates(&self, query: &str, limit: u32) -> Result<Vec<StoredChunk>, StoreError> {
+    /// The `limit` best BM25 matches of `query` among the chunks of
+    /// `package` and `kind` (each `None` = any). The filters are part of
+    /// the query, before `LIMIT`: filtering after the cut would only see
+    /// the top of the whole corpus and drop matches ranked below it.
+    /// `kind` is compared case-insensitively.
+    pub fn bm25_candidates(
+        &self,
+        query: &str,
+        package: Option<&str>,
+        kind: Option<&str>,
+        limit: u32,
+    ) -> Result<Vec<StoredChunk>, StoreError> {
         let mut stmt = self.conn.prepare(
             "SELECT c.id, c.file, c.heading_path, c.body, c.kind, c.package, c.line_start, c.line_end, c.embedding
              FROM chunks_fts f
              JOIN chunks c ON c.rowid = f.rowid
              WHERE chunks_fts MATCH ?1
+               AND (?2 IS NULL OR c.package = ?2)
+               AND (?3 IS NULL OR c.kind = ?3 COLLATE NOCASE)
              ORDER BY bm25(chunks_fts) ASC
-             LIMIT ?2",
+             LIMIT ?4",
         )?;
-        let rows = stmt.query_map(params![query, limit as i64], stored_chunk_from_row)?;
+        let rows = stmt.query_map(
+            params![query, package, kind, limit as i64],
+            stored_chunk_from_row,
+        )?;
         let mut out = Vec::new();
         for row in rows {
             out.push(row?);
@@ -460,7 +476,9 @@ mod tests {
             panic!("upsert: {e}");
         }
         let q = escape_fts_query("brown fox");
-        let hits = store.bm25_candidates(&q, 10).unwrap_or_default();
+        let hits = store
+            .bm25_candidates(&q, None, None, 10)
+            .unwrap_or_default();
         assert!(hits.iter().any(|c| c.id == "h:1"));
     }
 

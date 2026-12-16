@@ -60,15 +60,14 @@ pub struct SearchOptions {
 pub fn search(store: &Store, query: &str, opts: &SearchOptions) -> SearchResult {
     let limit = opts.limit.unwrap_or(10).clamp(1, 50);
     let escaped = escape_fts_query(query);
-    let mut bm25 = store
-        .bm25_candidates(&escaped, BM25_CANDIDATE_LIMIT)
+    let bm25 = store
+        .bm25_candidates(
+            &escaped,
+            opts.package.as_deref(),
+            opts.kind.as_deref(),
+            BM25_CANDIDATE_LIMIT,
+        )
         .unwrap_or_default();
-    if let Some(pkg) = &opts.package {
-        bm25.retain(|c| c.package.as_deref() == Some(pkg.as_str()));
-    }
-    if let Some(k) = &opts.kind {
-        bm25.retain(|c| c.kind.eq_ignore_ascii_case(k));
-    }
     if bm25.is_empty() {
         return SearchResult {
             hits: Vec::new(),
@@ -280,6 +279,69 @@ mod tests {
         };
         let result = search(&store, "term", &opts);
         assert!(result.hits.len() <= 5);
+    }
+
+    /// Bug 031: the package and kind filters used to run after the BM25
+    /// top-50 cut, so a match outranked by 50 unfiltered chunks was lost.
+    #[test]
+    fn filters_apply_before_the_candidate_cut() {
+        let mut store = Store::open_in_memory().unwrap_or_else(|e| panic!("open: {e}"));
+        let widgets: Vec<Chunk> = (0..60)
+            .map(|i| fake_chunk(&format!("w{i}"), "widget widget widget widget"))
+            .collect();
+        if let Err(e) = store.upsert_chunks("docs/widgets.md", None, &widgets, None, 1, "w") {
+            panic!("upsert widgets: {e}");
+        }
+        let readme = Chunk {
+            kind: ChunkKind::Readme,
+            ..fake_chunk(
+                "foo",
+                "Usage notes for the foo package, which also renders a widget \
+                 among many other things worth reading about here",
+            )
+        };
+        if let Err(e) = store.upsert_chunks(
+            "packages/foo/README.md",
+            Some("foo"),
+            &[readme],
+            None,
+            1,
+            "f",
+        ) {
+            panic!("upsert readme: {e}");
+        }
+
+        let unfiltered = search(
+            &store,
+            "widget",
+            &SearchOptions {
+                limit: Some(50),
+                ..Default::default()
+            },
+        );
+        assert!(unfiltered.hits.iter().all(|h| h.id != "foo"));
+
+        let by_package = search(
+            &store,
+            "widget",
+            &SearchOptions {
+                package: Some("foo".to_string()),
+                ..Default::default()
+            },
+        );
+        let ids: Vec<&str> = by_package.hits.iter().map(|h| h.id.as_str()).collect();
+        assert_eq!(ids, ["foo"]);
+
+        let by_kind = search(
+            &store,
+            "widget",
+            &SearchOptions {
+                kind: Some("readme".to_string()),
+                ..Default::default()
+            },
+        );
+        let ids: Vec<&str> = by_kind.hits.iter().map(|h| h.id.as_str()).collect();
+        assert_eq!(ids, ["foo"]);
     }
 
     #[test]
