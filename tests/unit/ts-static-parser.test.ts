@@ -166,6 +166,17 @@ describe("findSymbol", () => {
 		expect(site?.kind).toBe("function");
 	});
 
+	it("restricts to `inFile` written with Windows separators", () => {
+		// path.resolve gives backslashes on Windows; ts-morph keeps "/".
+		const project = projectFromSource(
+			`export function helper(x: number) { return x; }`,
+		);
+		expect(findSymbol(project, "helper", "\\virtual\\x.ts")).toMatchObject({
+			file: "/virtual/x.ts",
+		});
+		expect(findSymbol(project, "helper", "\\virtual\\other.ts")).toBeNull();
+	});
+
 	it("returns null for unknown symbols", () => {
 		const project = projectFromSource(`export const x = 1;`);
 		expect(findSymbol(project, "NoSuch")).toBeNull();

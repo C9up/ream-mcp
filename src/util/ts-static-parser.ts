@@ -549,9 +549,18 @@ export function findSymbol(
 	inFile?: string,
 ): SymbolSite | null {
 	const matches: SymbolSite[] = [];
-	for (const sf of project.getSourceFiles()) {
+	// ts-morph keeps its paths with forward slashes, on Windows too: let it
+	// standardize `inFile` (path.resolve gives backslashes there) rather
+	// than compare the strings.
+	const only = inFile === undefined ? undefined : project.getSourceFile(inFile);
+	const sources =
+		inFile === undefined
+			? project.getSourceFiles()
+			: only === undefined
+				? []
+				: [only];
+	for (const sf of sources) {
 		const path = sf.getFilePath();
-		if (inFile !== undefined && path !== inFile) continue;
 		if (path.endsWith(".d.ts")) continue;
 		if (path.includes("/node_modules/")) continue;
 
