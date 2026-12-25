@@ -167,6 +167,32 @@ describe("napi loader", () => {
 		);
 	});
 
+	it("asks for a newer Node, not for the package, when this one is too old", async () => {
+		vi.doMock("node:process", async (importOriginal) => {
+			const original = await importOriginal<typeof import("node:process")>();
+			return {
+				...original,
+				versions: { ...original.versions, node: "22.24.0" },
+			};
+		});
+		mockRequire((id) => {
+			throw notFound(id);
+		});
+
+		const error = await loadFailure();
+
+		expect(error).toHaveProperty(
+			"message",
+			expect.stringContaining(
+				"Fix: Node 22.24.0 detected: the native binaries require Node 24 or later",
+			),
+		);
+		expect(error).not.toHaveProperty(
+			"message",
+			expect.stringContaining("install @c9up/"),
+		);
+	});
+
 	it("loads the built binary on a supported platform", async () => {
 		vi.resetModules();
 		const { core } = await import("../../index.js");

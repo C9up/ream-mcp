@@ -19,7 +19,7 @@
 
 import { createRequire } from "node:module";
 import { dirname, join } from "node:path";
-import { arch, platform } from "node:process";
+import { arch, platform, versions } from "node:process";
 import { fileURLToPath } from "node:url";
 import {
 	E_REAM_MCP_NATIVE_LOAD_FAILED,
@@ -45,6 +45,9 @@ if (!suffix) {
 /** The npm name the platform packages derive from. */
 const PACKAGE_NAME = "@c9up/ream-mcp";
 
+/** The oldest Node major the platform packages accept, their `engines.node`. */
+const MIN_NODE_MAJOR = 24;
+
 /** Node's error code, or a word for an error that carries none. */
 function reasonOf(err) {
 	return err !== null && typeof err === "object" && typeof err.code === "string"
@@ -60,6 +63,11 @@ function reasonOf(err) {
 function remedy(platformPackage) {
 	if (platformPackage === undefined) {
 		return `index.${suffix}.node failed to load. Rebuild it: cd packages/ream-mcp && pnpm build:napi`;
+	}
+	// On an older Node the package manager skips the platform package without a
+	// word, and asking for another install would change nothing.
+	if (Number.parseInt(versions.node, 10) < MIN_NODE_MAJOR) {
+		return `Node ${versions.node} detected: the native binaries require Node ${MIN_NODE_MAJOR} or later, and the package manager silently skips them on an older one. Upgrade Node, then reinstall the dependencies.`;
 	}
 	const musl =
 		platform === "linux"
