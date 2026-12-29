@@ -49,8 +49,7 @@ export interface TargetClass {
 }
 
 export type WriteAuthorization =
-	| { ok: true; production: boolean }
-	| ({ ok: false } & ConsentRefusal);
+	{ ok: true; production: boolean } | ({ ok: false } & ConsentRefusal);
 
 /** The process environment, from `REAM_ENV` then `NODE_ENV`, lower-cased. */
 export function detectEnv(): string {

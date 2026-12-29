@@ -32,10 +32,7 @@ import { E_REAM_MCP_PROJECT_ROOT_NOT_FOUND } from "../errors.js";
 import { isRecord } from "./guards.js";
 
 export type ProjectRootSource =
-	| "env"
-	| "reamrc.ts"
-	| "ream.config.ts"
-	| "package.json";
+	"env" | "reamrc.ts" | "ream.config.ts" | "package.json";
 
 export interface ProjectRoot {
 	path: string;
